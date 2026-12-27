@@ -1,0 +1,21 @@
+# Secrets & local data — never commit
+.env
+*.db
+*.sqlite
+*.sqlite3
+offline_queue/
+*.jpg
+*.jpeg
+*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
