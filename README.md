@@ -130,3 +130,4 @@ screen (labelled "Demo OTP"). With SMTP configured, email OTP is sent for real.
 - **Phase 3** — Camera intruder capture, voice assistant, audit logs, `.txt` export
 - **Phase 4** — `guard.py`, README, full testing
 R12: final QA complete
+R12: final QA complete
