@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shield Proof — AI/ML &amp; Cybersecurity Defense Suite</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ==================== TOAST ==================== -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- ==================== SCREEN 1: TERMS GATE ==================== -->
+<section id="screen-terms" class="screen active">
+  <div class="shell">
+    <header class="brand">
+      <div class="logo">SP</div>
+      <div>
+        <h1>Shield Proof</h1>
+        <p class="tag">Universal AI/ML &amp; Cybersecurity Defense Suite</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2>Terms &amp; Consent</h2>
+      <p class="muted">Please read and accept to continue.</p>
+      <div class="terms-box" tabindex="0">
+        <p><strong>1. Local-first processing.</strong> Your prompts, links, messages and masking choices are scanned in your browser. Masked text is never sent to the server.</p>
+        <p><strong>2. Camera &amp; intruder capture.</strong> A webcam photo is taken only after 2 wrong PIN/OTP attempts, and only if you granted camera permission earlier.</p>
+        <p><strong>3. Audit logs.</strong> Your scan events are stored against your account and can be exported as a .txt report.</p>
+        <p><strong>4. Demo data.</strong> OTP delivery for phone numbers is simulated in the interface (no SMS gateway).</p>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="termsCheck">
+        <span>I have read and agree to the Terms of Use</span>
+      </label>
+      <button id="termsAgree" class="btn primary" disabled>I Agree &amp; Continue</button>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 2: LOGIN ==================== -->
+<section id="screen-login" class="screen">
+  <div class="shell">
+    <header class="brand small">
+      <div class="logo">SP</div>
+      <h1>Shield Proof</h1>
+    </header>
+
+    <div class="card">
+      <h2>Sign in</h2>
+      <p class="muted">Use your email or phone number.</p>
+
+      <div class="seg" role="tablist">
+        <button class="seg-btn active" data-mode="email">Email</button>
+        <button class="seg-btn" data-mode="phone">Phone</button>
+      </div>
+
+      <label class="field">
+        <span id="loginLabel">Email address</span>
+        <input id="loginValue" type="text" autocomplete="username" placeholder="you@example.com">
+      </label>
+
+      <button id="loginSendOtp" class="btn primary">Send OTP</button>
+
+      <div id="demoOtpNote" class="note hidden"></div>
+      <p class="small muted">First time here? <a href="#" id="goRegister">Create an account</a></p>
+    </div>
+  </div>
+</section>
+
