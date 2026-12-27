@@ -238,32 +238,6 @@ textarea { resize: vertical; min-height: 90px; }
 }
 .chip:hover { background: var(--brown-100); }
 
-/* ---------- Masker ---------- */
-.mask-options { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 12px; }
-.mask-options .check { margin: 0; }
-
-/* ---------- Gallery ---------- */
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
-.gallery .shot {
-  border: 1px solid var(--brown-100); border-radius: 10px; overflow: hidden;
-  background: var(--brown-50);
-}
-.gallery .shot img { display: block; width: 100%; height: 120px; object-fit: cover; }
-.gallery .shot .meta { padding: 7px 9px; font-size: 12px; color: var(--muted); }
-
-/* ---------- Logs ---------- */
-.log-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
-.log-item {
-  border: 1px solid var(--brown-100); border-radius: 10px;
-  padding: 10px 12px; background: var(--brown-50);
-  font-size: 13px;
-}
-.log-item .log-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
-.log-item .log-type { font-weight: 700; color: var(--brown-800); }
-.log-item .log-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.log-item .log-detail { color: var(--muted); word-break: break-word; }
-.empty { color: var(--muted); font-size: 13.5px; padding: 14px 0; }
-
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
