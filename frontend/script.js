@@ -11,8 +11,6 @@
   const $  = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
-  const setText = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
-  const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
   const show = (id) => {
     $$('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById(id);
@@ -66,6 +64,18 @@
       return { ok: res.ok, status: res.status, data: data || {} };
     }
   };
+
+  function demoFallback(path, opts) {
+    const b = (opts && opts.body) || {};
+    if (path === '/api/otp/send') return Demo.sendOtp(b.identifier);
+    if (path === '/api/otp/verify') return Demo.verifyOtp(b.code);
+    if (path === '/api/pin/status') return { ok: true, status: 200, data: { has_pin: !!Demo.pin } };
+    if (path === '/api/pin/set') return Demo.setPin(b.pin);
+    if (path === '/api/pin/verify') return Demo.verifyPin(b.pin);
+    if (path === '/api/logs' && opts && opts.method === 'POST') return Demo.addLog(b.type, b.detail);
+    if (path === '/api/logs') return Demo.getLogs();
+    return { ok: false, status: 404, data: { error: 'Not found' } };
+  }
 
   /* ---- Local demo engine (used only when backend is absent) ---- */
   const Demo = {
@@ -139,6 +149,10 @@
       return { ok: true, data: { logs: this.logs } };
     }
   };
+
+  /* ============================================================
+     HEURISTIC SCANNERS  (browser-side, no ML claimed)
+     ============================================================ */
 
   /* ---- Prompt injection ---- */
   const PROMPT_RULES = [
@@ -241,6 +255,40 @@
     };
   }
 
+  /* ---- Data masker (browser-only, never sent to server) ---- */
+  function maskText(text, opts) {
+    let out = text;
+    let count = 0;
+    const rep = (m) => { count++; return '*'.repeat(Math.max(4, m.length)); };
+
+    if (opts.email) {
+      out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, rep);
+    }
+    if (opts.phone) {
+      // Indian + international phone formats (spaces, dashes, +country code)
+      out = out.replace(/\+?\d[\d\s-]{8,}\d/g, (m) => {
+        const digits = m.replace(/\D/g, '');
+        if (digits.length < 10 || digits.length > 15) return m;
+        return rep(m);
+      });
+    }
+    if (opts.password) {
+      out = out.replace(/\b(password|passwd|pwd|pass)\s*[:=]\s*\S+/gi, (m) => {
+        const idx = m.indexOf(':') >= 0 ? m.indexOf(':') : m.indexOf('=');
+        return m.slice(0, idx + 1) + ' ' + rep(m.slice(idx + 1).trim());
+      });
+      out = out.replace(/\b(api[_\s-]?key|secret|token)\s*[:=]\s*\S+/gi, (m) => {
+        const idx = m.indexOf(':') >= 0 ? m.indexOf(':') : m.indexOf('=');
+        return m.slice(0, idx + 1) + ' ' + rep(m.slice(idx + 1).trim());
+      });
+    }
+    return { text: out, count };
+  }
+
+  /* ============================================================
+     SCREEN FLOW
+     ============================================================ */
+
   /* ---- Terms gate ---- */
   on('#termsCheck', 'change', (e) => {
     $('#termsAgree').disabled = !e.target.checked;
@@ -287,8 +335,8 @@
     }
 
     if (!res.ok) {
-      // Try demo fallback on network failure / backend absence
-      if (res.status === 0 || res.status >= 500) {
+      // Try demo fallback when backend is absent (network error, 5xx, or static 404)
+      if (res.status === 0 || res.status >= 500 || res.status === 404) {
         state.demoMode = true;
         res = Demo.sendOtp(value);
       } else {
@@ -367,7 +415,7 @@
     let res;
     try {
       res = await API.call('/api/otp/verify', { method: 'POST', body: { identifier: state.target, code } });
-      if (res.status === 0 || res.status >= 500) res = Demo.verifyOtp(code);
+      if (res.status === 0 || res.status >= 500 || res.status === 404) res = demoFallback('/api/otp/verify', { body: { identifier: state.target, code } });
     } catch (_) {
       state.demoMode = true;
       res = Demo.verifyOtp(code);
@@ -378,8 +426,8 @@
       state.user = res.data.user || { identifier: state.target };
       state.pin = null;
       state.pinAttempts = 3;
-      setText('#pinAttempts', state.pinAttempts);
-      setText('#welcomeName', 'Welcome, ' + state.target + '!');
+      $('#pinAttempts').textContent = state.pinAttempts;
+      $('#welcomeName').textContent = 'Welcome, ' + state.target + '!';
       show('screen-welcome');
       speak('Welcome to Shield Proof, ' + state.target + '. Your dashboard is ready.');
       return;
@@ -425,7 +473,8 @@
 
     if (hasPin) {
       show('screen-pin-lock');
-      setVal('#pinEntry', '');
+      $('#pinEntry').value = '';
+      $('#pinEntry').focus();
     } else {
       show('screen-pin-setup');
       $('#pinNew').value = '';
@@ -466,7 +515,7 @@
     let res;
     try {
       res = await API.call('/api/pin/set', { method: 'POST', body: { pin } });
-      if (res.status === 0 || res.status >= 500) res = Demo.setPin(pin);
+      if (res.status === 0 || res.status >= 500 || res.status === 404) res = demoFallback('/api/pin/set', { body: { pin } });
     } catch (_) {
       state.demoMode = true;
       res = Demo.setPin(pin);
@@ -488,7 +537,7 @@
     let res;
     try {
       res = await API.call('/api/pin/verify', { method: 'POST', body: { pin } });
-      if (res.status === 0 || res.status >= 500) res = Demo.verifyPin(pin);
+      if (res.status === 0 || res.status >= 500 || res.status === 404) res = demoFallback('/api/pin/verify', { body: { pin } });
     } catch (_) {
       state.demoMode = true;
       res = Demo.verifyPin(pin);
@@ -496,14 +545,14 @@
 
     if (res.ok && res.data.ok) {
       state.pinAttempts = 3;
-      setText('#pinAttempts', state.pinAttempts);
+      $('#pinAttempts').textContent = state.pinAttempts;
       await addLog('PIN', 'PIN unlock success');
       enterDashboard();
       return;
     }
 
     state.pinAttempts = Math.max(0, state.pinAttempts - 1);
-    setText('#pinAttempts', state.pinAttempts);
+    $('#pinAttempts').textContent = state.pinAttempts;
     toast(res.data.error || 'Wrong PIN');
     $('#pinEntry').value = '';
 
@@ -512,7 +561,7 @@
       toast('Too many wrong PINs — intruder photo captured');
       setTimeout(() => {
         state.pinAttempts = 3;
-        setText('#pinAttempts', state.pinAttempts);
+        $('#pinAttempts').textContent = state.pinAttempts;
         show('screen-login');
       }, 1200);
     }
@@ -532,9 +581,10 @@
 
   on('#lockBtn', 'click', () => {
     show('screen-pin-lock');
-    setVal('#pinEntry', '');
+    $('#pinEntry').value = '';
+    $('#pinEntry').focus();
     state.pinAttempts = 3;
-    setText('#pinAttempts', state.pinAttempts);
+    $('#pinAttempts').textContent = state.pinAttempts;
   });
 
   on('#logoutBtn', 'click', () => {
@@ -570,6 +620,9 @@
   }
   on('#alertDismiss', 'click', () => $('#alertBanner').classList.add('hidden'));
 
+  /* ============================================================
+     SCANNERS — UI WIRING
+     ============================================================ */
   const renderResult = (el, res, extraHtml = '') => {
     el.classList.remove('hidden', 'safe', 'warn', 'danger');
     el.classList.add(res.level);
@@ -597,8 +650,8 @@
 
   $$('.sample').forEach(chip => chip.addEventListener('click', () => {
     if (chip.dataset.sample) { $('#promptInput').value = chip.dataset.sample; $('#promptInput').focus(); }
-    if (chip.dataset.url)    { setVal('#urlInput', chip.dataset.url); }
-    if (chip.dataset.scam)   { setVal('#scamInput', chip.dataset.scam); }
+    if (chip.dataset.url)    { $('#urlInput').value = chip.dataset.url; $('#urlInput').focus(); }
+    if (chip.dataset.scam)   { $('#scamInput').value = chip.dataset.scam; $('#scamInput').focus(); }
   }));
 
   /* ---- URL scanner ---- */
@@ -629,23 +682,280 @@
     }
   });
 
-  /* ---- Audit log (full version arrives later) ---- */
-  async function addLog(type, detail) {
+  /* ---- Data masker ---- */
+  on('#maskBtn', 'click', async () => {
+    const text = $('#maskInput').value;
+    if (!text.trim()) { toast('Paste text to mask'); return; }
+
+    const opts = {
+      email: $('#maskEmail').checked,
+      phone: $('#maskPhone').checked,
+      password: $('#maskPassword').checked
+    };
+    if (!opts.email && !opts.phone && !opts.password) { toast('Choose at least one data type'); return; }
+
+    const res = maskText(text, opts);
+    const box = $('#maskResult');
+    box.classList.remove('hidden', 'safe', 'warn', 'danger');
+    box.classList.add('safe');
+    box.innerHTML =
+      '<h3>Masked (' + res.count + ' item' + (res.count === 1 ? '' : 's') + ' hidden)</h3>' +
+      '<pre style="white-space:pre-wrap;word-break:break-word;margin:8px 0 0;font-family:inherit">' +
+      esc(res.text) + '</pre>';
+    $('#maskCopy').classList.remove('hidden');
+    $('#maskSave').classList.remove('hidden');
+    $('#maskCopy').dataset.text = res.text;
+    $('#maskSave').dataset.count = res.count;
+    // NOTE: masked text is never sent to the server.
+  });
+
+  on('#maskCopy', 'click', async () => {
+    const text = $('#maskCopy').dataset.text || '';
     try {
-      const res = await API.call('/api/logs', { method: 'POST', body: { type, detail } });
-      if (res.status === 0 || res.status >= 500) return Demo.addLog(type, detail);
-      return res;
-    } catch (_) { return Demo.addLog(type, detail); }
+      await navigator.clipboard.writeText(text);
+      toast('Masked text copied');
+    } catch (_) {
+      toast('Copy failed — select the text manually');
+    }
+  });
+
+  on('#maskSave', 'click', async () => {
+    const n = $('#maskSave').dataset.count || 0;
+    await addLog('DATA MASK', n + ' item(s) masked locally — text not uploaded');
+    toast('Saved to audit log');
+  });
+
+  /* ============================================================
+     CAMERA + INTRUDER CAPTURE
+     ============================================================ */
+  on('#cameraAsk', 'click', async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast('Camera not supported in this browser');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      state.cameraStream = stream;
+      state.cameraGranted = true;
+      $('#cameraState').textContent = 'Camera permission: granted — ready for intruder capture';
+      toast('Camera enabled');
+    } catch (err) {
+      state.cameraGranted = false;
+      $('#cameraState').textContent = 'Camera permission: denied';
+      toast('Camera permission denied');
+    }
+  });
+
+  async function captureIntruder(reason) {
+    if (!state.cameraGranted || !state.cameraStream) {
+      await addLog('INTRUDER', 'Wrong attempts (' + reason + ') — camera not granted, no photo');
+      return;
+    }
+    try {
+      const video = document.createElement('video');
+      video.srcObject = state.cameraStream;
+      video.muted = true;
+      await video.play();
+      await new Promise(r => setTimeout(r, 400));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 240;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      video.pause();
+
+      const alert = { id: Date.now(), reason, at: new Date().toISOString(), photo: dataUrl };
+      state.alerts.unshift(alert);
+      try {
+        const raw = localStorage.getItem('shieldproof_alerts') || '[]';
+        const arr = JSON.parse(raw);
+        arr.unshift(alert);
+        localStorage.setItem('shieldproof_alerts', JSON.stringify(arr.slice(0, 20)));
+      } catch (_) {}
+
+      renderGallery();
+      await addLog('INTRUDER', 'Photo captured — ' + reason);
+    } catch (err) {
+      await addLog('INTRUDER', 'Photo capture failed — ' + reason);
+    }
+  }
+
+  function renderGallery() {
+    const grid = $('#galleryGrid');
+    if (!grid) return;
+    let alerts = state.alerts;
+    try {
+      const raw = localStorage.getItem('shieldproof_alerts');
+      if (raw) alerts = JSON.parse(raw);
+    } catch (_) {}
+
+    if (!alerts.length) {
+      grid.innerHTML = '<p class="empty">No intruder photos yet. Enter a wrong PIN twice to test.</p>';
+      return;
+    }
+    grid.innerHTML = alerts.map(a =>
+      '<div class="shot">' +
+        '<img src="' + a.photo + '" alt="Intruder capture">' +
+        '<div class="meta">' + esc(a.reason) + '<br>' + esc(fmtTime(a.at)) + '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  /* ============================================================
+     AUDIT LOGS
+     ============================================================ */
+  async function addLog(type, detail) {
+    let res;
+    try {
+      res = await API.call('/api/logs', { method: 'POST', body: { type, detail } });
+      if (res.status === 0 || res.status >= 500 || res.status === 404) res = demoFallback('/api/logs', { method: 'POST', body: { type, detail } });
+    } catch (_) {
+      res = Demo.addLog(type, detail);
+    }
+    return res;
+  }
+
+  async function loadLogs() {
+    let logs = [];
+    try {
+      const res = await API.call('/api/logs');
+      if (res.ok && res.data && Array.isArray(res.data.logs)) logs = res.data.logs;
+      else if (res.status === 404) logs = demoFallback('/api/logs').data.logs;
+      else logs = Demo.getLogs().data.logs;
+    } catch (_) {
+      logs = Demo.getLogs().data.logs;
+    }
+    state.logs = logs;
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const list = $('#logList');
+    if (!list) return;
+    if (!state.logs.length) {
+      list.innerHTML = '<p class="empty">No audit events yet. Run a scan to create one.</p>';
+      return;
+    }
+    list.innerHTML = state.logs.map(l =>
+      '<div class="log-item">' +
+        '<div class="log-top"><span class="log-type">' + esc(l.type) + '</span>' +
+        '<span class="log-time">' + esc(fmtTime(l.created_at)) + '</span></div>' +
+        '<div class="log-detail">' + esc(l.detail) + '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  on('#refreshLogs', 'click', async () => { await loadLogs(); toast('Logs refreshed'); });
+
+  on('#exportLogs', 'click', () => {
+    const lines = [
+      'SHIELD PROOF — AUDIT REPORT',
+      'Generated: ' + now().toLocaleString(),
+      'User: ' + (state.target || 'unknown'),
+      'Total events: ' + state.logs.length,
+      '='.repeat(50),
+      ''
+    ];
+    state.logs.forEach((l, i) => {
+      lines.push((i + 1) + '. [' + fmtTime(l.created_at) + '] ' + l.type);
+      lines.push('   ' + l.detail);
+      lines.push('');
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'shield_proof_audit_' + new Date().toISOString().slice(0, 10) + '.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Audit report exported');
+  });
+
+  /* ============================================================
+     VOICE — speak + commands
+     ============================================================ */
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-IN';
+      u.rate = 1;
+      u.pitch = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+
+  on('#voiceStart', 'click', () => {
+    if (!SpeechRec) {
+      $('#voiceStatus').textContent = 'Status: not supported in this browser (Chrome/Edge only)';
+      return;
+    }
+    rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.continuous = false;
+
+    rec.onstart = () => { $('#voiceStatus').textContent = 'Status: listening...'; };
+    rec.onerror = (e) => { $('#voiceStatus').textContent = 'Status: error — ' + e.error; };
+    rec.onend = () => {
+      if ($('#voiceStatus').textContent === 'Status: listening...') {
+        $('#voiceStatus').textContent = 'Status: idle';
+      }
+    };
+    rec.onresult = (e) => {
+      const heard = e.results[0][0].transcript.toLowerCase();
+      $('#voiceHeard').classList.remove('hidden');
+      $('#voiceHeard').textContent = 'Heard: "' + heard + '"';
+      handleVoiceCommand(heard);
+    };
+    rec.start();
+  });
+
+  on('#voiceStop', 'click', () => {
+    if (rec) { try { rec.stop(); } catch (_) {} }
+    $('#voiceStatus').textContent = 'Status: stopped';
+  });
+
+  function handleVoiceCommand(heard) {
+    if (heard.includes('prompt') || heard.includes('scanner')) {
+      activateTab('scanner'); toast('Opened Prompt Scanner');
+    } else if (heard.includes('link') || heard.includes('url')) {
+      activateTab('links'); toast('Opened Link Scanner');
+    } else if (heard.includes('scam') || heard.includes('email')) {
+      activateTab('scam'); toast('Opened Scam Checker');
+    } else if (heard.includes('mask')) {
+      activateTab('masker'); toast('Opened Data Masker');
+    } else if (heard.includes('gallery') || heard.includes('intruder')) {
+      activateTab('gallery'); toast('Opened Alert Gallery');
+    } else if (heard.includes('log') || heard.includes('report')) {
+      activateTab('logs'); toast('Opened Audit Logs');
+    } else if (heard.includes('lock')) {
+      $('#lockBtn').click(); toast('Dashboard locked');
+    } else if (heard.includes('read alert')) {
+      speak($('#alertTitle').textContent + '. ' + $('#alertDetail').textContent);
+    } else {
+      toast('Command not recognised: ' + heard);
+    }
+  }
+
+  function activateTab(name) {
+    const tab = $('.tab[data-tab="' + name + '"]');
+    if (tab) tab.click();
   }
 
   /* ============================================================
      BOOT
      ============================================================ */
-  (function init() { Demo.load(); })();
+  (function init() {
+    Demo.load();
+    // Detect backend availability on load
+    fetch('/api/health').then(r => r.json()).then(() => { state.demoMode = false; })
+      .catch(() => { state.demoMode = true; });
+    renderGallery();
+  })();
 })();
-// R10 audit log export
-// R11 voice commands
-// R12 final
-// R10 final audit log export
-// R11 final voice commands
-// R12 final QA
