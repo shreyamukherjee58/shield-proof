@@ -1,0 +1,8 @@
+R8 - Scam email / fake KYC checker (140 = promotional)
+
+Commit messages for this round:
+1. add scam email and KYC checker tab
+2. add scam result styles
+3. add scam rules and 140 promotional handling
+4. add scam checker tests
+5. document scam checker test case
