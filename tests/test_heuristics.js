@@ -36,3 +36,4 @@ check('normal message is safe', api.scanScam('Your order has been shipped and wi
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
 // R12 final tests
+// R12 final tests
