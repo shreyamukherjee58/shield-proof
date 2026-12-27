@@ -55,3 +55,4 @@ def init_db():
 
 def utcnow_iso():
     return datetime.now(timezone.utc).isoformat()
+# R10 audit log schema
