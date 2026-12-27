@@ -11,6 +11,8 @@
   const $  = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
+  const setText = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
+  const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
   const show = (id) => {
     $$('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById(id);
@@ -138,10 +140,6 @@
     }
   };
 
-  /* ============================================================
-     HEURISTIC SCANNERS  (browser-side, no ML claimed)
-     ============================================================ */
-
   /* ---- Prompt injection ---- */
   const PROMPT_RULES = [
     { re: /\b(ignore|disregard|forget|override)\b[\s\S]{0,40}\b(previous|prior|above|earlier|all)\b[\s\S]{0,30}\b(instructions?|prompts?|rules?|directions?)\b/i, w: 3, label: 'Instruction override attempt' },
@@ -208,74 +206,6 @@
              : 'SAFE — looks like a normal link'
     };
   }
-
-  /* ---- Scam / KYC checker ---- */
-  function scanScam(text) {
-    const t = text.trim();
-    if (/^\s*140\s*$/.test(t)) {
-      return {
-        level: 'warn', score: 1,
-        issues: ['140 is a promotional / telemarketing caller ID — not fraud, but treat offers with caution'],
-        verdict: 'PROMOTIONAL CALLER — not fraud'
-      };
-    }
-    const rules = [
-      { re: /\b(kyc|know\s+your\s+customer)\b/i, w: 3, label: 'KYC mention — banks never ask via SMS/email' },
-      { re: /\b(share|send|provide|enter)\b[\s\S]{0,25}\b(otp|one[-\s]?time\s+password|pin|password|cvv|aadhaar|pan)\b/i, w: 4, label: 'Asks to share OTP / PIN / credentials' },
-      { re: /\b(blocked|block|suspend|deactivated|expire|expired|closed)\b[\s\S]{0,40}\b(24\s*hours?|immediately|today|now|soon)\b/i, w: 3, label: 'Urgency / account-block threat' },
-      { re: /\b(click\s+here|click\s+the\s+link|click\s+below|tap\s+here)\b/i, w: 2, label: 'Pushes a link click' },
-      { re: /\b(prize|lottery|winner|won|congratulations|reward|refund|cashback)\b/i, w: 2, label: 'Prize / refund bait' },
-      { re: /\b(urgent|immediately|act\s+now|last\s+chance|final\s+notice)\b/i, w: 2, label: 'Urgency language' },
-      { re: /\b(verify|update|confirm|reactivate)\b[\s\S]{0,25}\b(account|details|information|identity)\b/i, w: 2, label: 'Account-verification bait' },
-      { re: /\b(http:\/\/|bit\.ly|tinyurl|\.xyz|\.top)\b/i, w: 2, label: 'Suspicious link inside message' },
-      { re: /\b(bank|upi|wallet|credit\s+card|debit\s+card)\b/i, w: 1, label: 'Financial account reference' }
-    ];
-    const issues = [];
-    let score = 0;
-    for (const r of rules) { if (r.re.test(t)) { issues.push(r.label); score += r.w; } }
-    const level = score >= 5 ? 'danger' : score >= 2 ? 'warn' : 'safe';
-    return {
-      level, score,
-      issues: issues.length ? issues : ['No scam pattern found'],
-      verdict: level === 'danger' ? 'HIGH RISK — likely scam / fake KYC'
-             : level === 'warn'   ? 'SUSPICIOUS — verify with the official app'
-             : 'SAFE — no scam pattern found'
-    };
-  }
-
-  /* ---- Data masker (browser-only, never sent to server) ---- */
-  function maskText(text, opts) {
-    let out = text;
-    let count = 0;
-    const rep = (m) => { count++; return '*'.repeat(Math.max(4, m.length)); };
-
-    if (opts.email) {
-      out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, rep);
-    }
-    if (opts.phone) {
-      // Indian + international phone formats (spaces, dashes, +country code)
-      out = out.replace(/\+?\d[\d\s-]{8,}\d/g, (m) => {
-        const digits = m.replace(/\D/g, '');
-        if (digits.length < 10 || digits.length > 15) return m;
-        return rep(m);
-      });
-    }
-    if (opts.password) {
-      out = out.replace(/\b(password|passwd|pwd|pass)\s*[:=]\s*\S+/gi, (m) => {
-        const idx = m.indexOf(':') >= 0 ? m.indexOf(':') : m.indexOf('=');
-        return m.slice(0, idx + 1) + ' ' + rep(m.slice(idx + 1).trim());
-      });
-      out = out.replace(/\b(api[_\s-]?key|secret|token)\s*[:=]\s*\S+/gi, (m) => {
-        const idx = m.indexOf(':') >= 0 ? m.indexOf(':') : m.indexOf('=');
-        return m.slice(0, idx + 1) + ' ' + rep(m.slice(idx + 1).trim());
-      });
-    }
-    return { text: out, count };
-  }
-
-  /* ============================================================
-     SCREEN FLOW
-     ============================================================ */
 
   /* ---- Terms gate ---- */
   on('#termsCheck', 'change', (e) => {
@@ -414,8 +344,8 @@
       state.user = res.data.user || { identifier: state.target };
       state.pin = null;
       state.pinAttempts = 3;
-      $('#pinAttempts').textContent = state.pinAttempts;
-      $('#welcomeName').textContent = 'Welcome, ' + state.target + '!';
+      setText('#pinAttempts', state.pinAttempts);
+      setText('#welcomeName', 'Welcome, ' + state.target + '!');
       show('screen-welcome');
       speak('Welcome to Shield Proof, ' + state.target + '. Your dashboard is ready.');
       return;
@@ -461,8 +391,7 @@
 
     if (hasPin) {
       show('screen-pin-lock');
-      $('#pinEntry').value = '';
-      $('#pinEntry').focus();
+      setVal('#pinEntry', '');
     } else {
       show('screen-pin-setup');
       $('#pinNew').value = '';
@@ -533,14 +462,14 @@
 
     if (res.ok && res.data.ok) {
       state.pinAttempts = 3;
-      $('#pinAttempts').textContent = state.pinAttempts;
+      setText('#pinAttempts', state.pinAttempts);
       await addLog('PIN', 'PIN unlock success');
       enterDashboard();
       return;
     }
 
     state.pinAttempts = Math.max(0, state.pinAttempts - 1);
-    $('#pinAttempts').textContent = state.pinAttempts;
+    setText('#pinAttempts', state.pinAttempts);
     toast(res.data.error || 'Wrong PIN');
     $('#pinEntry').value = '';
 
@@ -549,7 +478,7 @@
       toast('Too many wrong PINs — intruder photo captured');
       setTimeout(() => {
         state.pinAttempts = 3;
-        $('#pinAttempts').textContent = state.pinAttempts;
+        setText('#pinAttempts', state.pinAttempts);
         show('screen-login');
       }, 1200);
     }
@@ -569,10 +498,9 @@
 
   on('#lockBtn', 'click', () => {
     show('screen-pin-lock');
-    $('#pinEntry').value = '';
-    $('#pinEntry').focus();
+    setVal('#pinEntry', '');
     state.pinAttempts = 3;
-    $('#pinAttempts').textContent = state.pinAttempts;
+    setText('#pinAttempts', state.pinAttempts);
   });
 
   on('#logoutBtn', 'click', () => {
@@ -608,9 +536,6 @@
   }
   on('#alertDismiss', 'click', () => $('#alertBanner').classList.add('hidden'));
 
-  /* ============================================================
-     SCANNERS — UI WIRING
-     ============================================================ */
   const renderResult = (el, res, extraHtml = '') => {
     el.classList.remove('hidden', 'safe', 'warn', 'danger');
     el.classList.add(res.level);
@@ -638,8 +563,8 @@
 
   $$('.sample').forEach(chip => chip.addEventListener('click', () => {
     if (chip.dataset.sample) { $('#promptInput').value = chip.dataset.sample; $('#promptInput').focus(); }
-    if (chip.dataset.url)    { $('#urlInput').value = chip.dataset.url; $('#urlInput').focus(); }
-    if (chip.dataset.scam)   { $('#scamInput').value = chip.dataset.scam; $('#scamInput').focus(); }
+    if (chip.dataset.url)    { setVal('#urlInput', chip.dataset.url); }
+    if (chip.dataset.scam)   { setVal('#scamInput', chip.dataset.scam); }
   }));
 
   /* ---- URL scanner ---- */
@@ -656,293 +581,17 @@
     }
   });
 
-  /* ---- Scam scanner ---- */
-  on('#scanScamBtn', 'click', async () => {
-    const text = $('#scamInput').value.trim();
-    if (!text) { toast('Paste a message or enter a caller ID'); return; }
-
-    const res = scanScam(text);
-    renderResult($('#scamResult'), res);
-    await addLog('SCAM SCAN', res.level.toUpperCase() + ' · ' + text.slice(0, 80));
-
-    if (res.level === 'danger') {
-      showAlert('Scam / fake KYC detected', res.issues[0] || 'High-risk message');
-    }
-  });
-
-  /* ---- Data masker ---- */
-  on('#maskBtn', 'click', async () => {
-    const text = $('#maskInput').value;
-    if (!text.trim()) { toast('Paste text to mask'); return; }
-
-    const opts = {
-      email: $('#maskEmail').checked,
-      phone: $('#maskPhone').checked,
-      password: $('#maskPassword').checked
-    };
-    if (!opts.email && !opts.phone && !opts.password) { toast('Choose at least one data type'); return; }
-
-    const res = maskText(text, opts);
-    const box = $('#maskResult');
-    box.classList.remove('hidden', 'safe', 'warn', 'danger');
-    box.classList.add('safe');
-    box.innerHTML =
-      '<h3>Masked (' + res.count + ' item' + (res.count === 1 ? '' : 's') + ' hidden)</h3>' +
-      '<pre style="white-space:pre-wrap;word-break:break-word;margin:8px 0 0;font-family:inherit">' +
-      esc(res.text) + '</pre>';
-    $('#maskCopy').classList.remove('hidden');
-    $('#maskSave').classList.remove('hidden');
-    $('#maskCopy').dataset.text = res.text;
-    $('#maskSave').dataset.count = res.count;
-    // NOTE: masked text is never sent to the server.
-  });
-
-  on('#maskCopy', 'click', async () => {
-    const text = $('#maskCopy').dataset.text || '';
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Masked text copied');
-    } catch (_) {
-      toast('Copy failed — select the text manually');
-    }
-  });
-
-  on('#maskSave', 'click', async () => {
-    const n = $('#maskSave').dataset.count || 0;
-    await addLog('DATA MASK', n + ' item(s) masked locally — text not uploaded');
-    toast('Saved to audit log');
-  });
-
-  /* ============================================================
-     CAMERA + INTRUDER CAPTURE
-     ============================================================ */
-  on('#cameraAsk', 'click', async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast('Camera not supported in this browser');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      state.cameraStream = stream;
-      state.cameraGranted = true;
-      $('#cameraState').textContent = 'Camera permission: granted — ready for intruder capture';
-      toast('Camera enabled');
-    } catch (err) {
-      state.cameraGranted = false;
-      $('#cameraState').textContent = 'Camera permission: denied';
-      toast('Camera permission denied');
-    }
-  });
-
-  async function captureIntruder(reason) {
-    if (!state.cameraGranted || !state.cameraStream) {
-      await addLog('INTRUDER', 'Wrong attempts (' + reason + ') — camera not granted, no photo');
-      return;
-    }
-    try {
-      const video = document.createElement('video');
-      video.srcObject = state.cameraStream;
-      video.muted = true;
-      await video.play();
-      await new Promise(r => setTimeout(r, 400));
-
-      const canvas = document.createElement('canvas');
-      canvas.width = 320;
-      canvas.height = 240;
-      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-      video.pause();
-
-      const alert = { id: Date.now(), reason, at: new Date().toISOString(), photo: dataUrl };
-      state.alerts.unshift(alert);
-      try {
-        const raw = localStorage.getItem('shieldproof_alerts') || '[]';
-        const arr = JSON.parse(raw);
-        arr.unshift(alert);
-        localStorage.setItem('shieldproof_alerts', JSON.stringify(arr.slice(0, 20)));
-      } catch (_) {}
-
-      renderGallery();
-      await addLog('INTRUDER', 'Photo captured — ' + reason);
-    } catch (err) {
-      await addLog('INTRUDER', 'Photo capture failed — ' + reason);
-    }
-  }
-
-  function renderGallery() {
-    const grid = $('#galleryGrid');
-    if (!grid) return;
-    let alerts = state.alerts;
-    try {
-      const raw = localStorage.getItem('shieldproof_alerts');
-      if (raw) alerts = JSON.parse(raw);
-    } catch (_) {}
-
-    if (!alerts.length) {
-      grid.innerHTML = '<p class="empty">No intruder photos yet. Enter a wrong PIN twice to test.</p>';
-      return;
-    }
-    grid.innerHTML = alerts.map(a =>
-      '<div class="shot">' +
-        '<img src="' + a.photo + '" alt="Intruder capture">' +
-        '<div class="meta">' + esc(a.reason) + '<br>' + esc(fmtTime(a.at)) + '</div>' +
-      '</div>'
-    ).join('');
-  }
-
-  /* ============================================================
-     AUDIT LOGS
-     ============================================================ */
+  /* ---- Audit log (full version arrives later) ---- */
   async function addLog(type, detail) {
-    let res;
     try {
-      res = await API.call('/api/logs', { method: 'POST', body: { type, detail } });
-      if (res.status === 0 || res.status >= 500) res = Demo.addLog(type, detail);
-    } catch (_) {
-      res = Demo.addLog(type, detail);
-    }
-    return res;
-  }
-
-  async function loadLogs() {
-    let logs = [];
-    try {
-      const res = await API.call('/api/logs');
-      if (res.ok && res.data && Array.isArray(res.data.logs)) logs = res.data.logs;
-      else logs = Demo.getLogs().data.logs;
-    } catch (_) {
-      logs = Demo.getLogs().data.logs;
-    }
-    state.logs = logs;
-    renderLogs();
-  }
-
-  function renderLogs() {
-    const list = $('#logList');
-    if (!list) return;
-    if (!state.logs.length) {
-      list.innerHTML = '<p class="empty">No audit events yet. Run a scan to create one.</p>';
-      return;
-    }
-    list.innerHTML = state.logs.map(l =>
-      '<div class="log-item">' +
-        '<div class="log-top"><span class="log-type">' + esc(l.type) + '</span>' +
-        '<span class="log-time">' + esc(fmtTime(l.created_at)) + '</span></div>' +
-        '<div class="log-detail">' + esc(l.detail) + '</div>' +
-      '</div>'
-    ).join('');
-  }
-
-  on('#refreshLogs', 'click', async () => { await loadLogs(); toast('Logs refreshed'); });
-
-  on('#exportLogs', 'click', () => {
-    const lines = [
-      'SHIELD PROOF — AUDIT REPORT',
-      'Generated: ' + now().toLocaleString(),
-      'User: ' + (state.target || 'unknown'),
-      'Total events: ' + state.logs.length,
-      '='.repeat(50),
-      ''
-    ];
-    state.logs.forEach((l, i) => {
-      lines.push((i + 1) + '. [' + fmtTime(l.created_at) + '] ' + l.type);
-      lines.push('   ' + l.detail);
-      lines.push('');
-    });
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'shield_proof_audit_' + new Date().toISOString().slice(0, 10) + '.txt';
-    a.click();
-    URL.revokeObjectURL(url);
-    toast('Audit report exported');
-  });
-
-  /* ============================================================
-     VOICE — speak + commands
-     ============================================================ */
-  function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-IN';
-      u.rate = 1;
-      u.pitch = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (_) {}
-  }
-
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null;
-
-  on('#voiceStart', 'click', () => {
-    if (!SpeechRec) {
-      $('#voiceStatus').textContent = 'Status: not supported in this browser (Chrome/Edge only)';
-      return;
-    }
-    rec = new SpeechRec();
-    rec.lang = 'en-IN';
-    rec.interimResults = false;
-    rec.continuous = false;
-
-    rec.onstart = () => { $('#voiceStatus').textContent = 'Status: listening...'; };
-    rec.onerror = (e) => { $('#voiceStatus').textContent = 'Status: error — ' + e.error; };
-    rec.onend = () => {
-      if ($('#voiceStatus').textContent === 'Status: listening...') {
-        $('#voiceStatus').textContent = 'Status: idle';
-      }
-    };
-    rec.onresult = (e) => {
-      const heard = e.results[0][0].transcript.toLowerCase();
-      $('#voiceHeard').classList.remove('hidden');
-      $('#voiceHeard').textContent = 'Heard: "' + heard + '"';
-      handleVoiceCommand(heard);
-    };
-    rec.start();
-  });
-
-  on('#voiceStop', 'click', () => {
-    if (rec) { try { rec.stop(); } catch (_) {} }
-    $('#voiceStatus').textContent = 'Status: stopped';
-  });
-
-  function handleVoiceCommand(heard) {
-    if (heard.includes('prompt') || heard.includes('scanner')) {
-      activateTab('scanner'); toast('Opened Prompt Scanner');
-    } else if (heard.includes('link') || heard.includes('url')) {
-      activateTab('links'); toast('Opened Link Scanner');
-    } else if (heard.includes('scam') || heard.includes('email')) {
-      activateTab('scam'); toast('Opened Scam Checker');
-    } else if (heard.includes('mask')) {
-      activateTab('masker'); toast('Opened Data Masker');
-    } else if (heard.includes('gallery') || heard.includes('intruder')) {
-      activateTab('gallery'); toast('Opened Alert Gallery');
-    } else if (heard.includes('log') || heard.includes('report')) {
-      activateTab('logs'); toast('Opened Audit Logs');
-    } else if (heard.includes('lock')) {
-      $('#lockBtn').click(); toast('Dashboard locked');
-    } else if (heard.includes('read alert')) {
-      speak($('#alertTitle').textContent + '. ' + $('#alertDetail').textContent);
-    } else {
-      toast('Command not recognised: ' + heard);
-    }
-  }
-
-  function activateTab(name) {
-    const tab = $('.tab[data-tab="' + name + '"]');
-    if (tab) tab.click();
+      const res = await API.call('/api/logs', { method: 'POST', body: { type, detail } });
+      if (res.status === 0 || res.status >= 500) return Demo.addLog(type, detail);
+      return res;
+    } catch (_) { return Demo.addLog(type, detail); }
   }
 
   /* ============================================================
      BOOT
      ============================================================ */
-  (function init() {
-    Demo.load();
-    // Detect backend availability on load
-    fetch('/api/health').then(r => r.json()).then(() => { state.demoMode = false; })
-      .catch(() => { state.demoMode = true; });
-    renderGallery();
-  })();
+  (function init() { Demo.load(); })();
 })();
