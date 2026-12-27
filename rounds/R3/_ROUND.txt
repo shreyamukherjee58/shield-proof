@@ -1,0 +1,8 @@
+R3 - OTP send/verify (6 digits, 2-min expiry, 3 attempts)
+
+Commit messages for this round:
+1. add 6-box OTP screen with countdown timer
+2. add OTP box styles
+3. add OTP input handling, timer and resend
+4. add register/login and OTP send/verify APIs
+5. add OTP table with expiry and attempts

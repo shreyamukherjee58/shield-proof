@@ -1,0 +1,8 @@
+R10 - Intruder capture gallery, audit logs, .txt export
+
+Commit messages for this round:
+1. add alert gallery and audit logs tabs
+2. add gallery, log list and empty-state styles
+3. add webcam capture after 2 wrong PIN/OTP attempts
+4. add audit log save/load and .txt export
+5. add per-user audit log endpoints

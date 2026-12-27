@@ -1,0 +1,8 @@
+R6 - Prompt injection scanner + red alert banner
+
+Commit messages for this round:
+1. add prompt scanner tab and sample inputs
+2. add alert banner and scanner result styles
+3. add heuristic prompt injection rules and red alert
+4. add prompt injection tests
+5. document prompt scanner test case

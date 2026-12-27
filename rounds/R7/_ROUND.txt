@@ -1,0 +1,8 @@
+R7 - Suspicious URL checker
+
+Commit messages for this round:
+1. add suspicious URL checker tab
+2. add URL input and sample chip styles
+3. add URL heuristic rules (http, IP, punycode, bait paths)
+4. add URL scanner tests
+5. document link scanner test case

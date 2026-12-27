@@ -1,0 +1,8 @@
+R9 - Data masker (browser-only, copy button)
+
+Commit messages for this round:
+1. add data masker tab with email/phone/password toggles
+2. add masker option styles
+3. add browser-only masking with copy button
+4. add masker tests
+5. document data masking test case

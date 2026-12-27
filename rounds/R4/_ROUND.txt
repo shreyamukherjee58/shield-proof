@@ -1,0 +1,8 @@
+R4 - Welcome card + PIN setup (weak PIN rejected)
+
+Commit messages for this round:
+1. add welcome card with spoken greeting
+2. add PIN setup screen with confirm field
+3. add PIN strength check and weak-PIN rejection
+4. add PIN set/verify/status APIs with salted hash
+5. add PIN hash columns to users table

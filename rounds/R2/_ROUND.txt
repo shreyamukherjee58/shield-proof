@@ -1,0 +1,8 @@
+R2 - Login screen (email/phone) + SQLite schema
+
+Commit messages for this round:
+1. add login screen with email/phone toggle
+2. add segmented control and form styles
+3. add login mode switch and input validation
+4. add SQLite schema for users, otps and logs
+5. add Flask and python-dotenv requirements

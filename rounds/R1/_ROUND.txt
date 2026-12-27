@@ -1,0 +1,8 @@
+R1 - Project scaffold + terms gate + base theme
+
+Commit messages for this round:
+1. add project structure and .gitignore
+2. add README setup skeleton
+3. add terms and consent gate screen
+4. add brown theme base and responsive styles
+5. add terms consent script and app bootstrap

@@ -1,0 +1,8 @@
+R5 - PIN lock screen, lock/logout flow, env template
+
+Commit messages for this round:
+1. add PIN lock screen
+2. add dashboard shell and top bar
+3. add PIN unlock flow with 3-attempt limit
+4. add session cookies and logout endpoint
+5. add audit log API skeleton

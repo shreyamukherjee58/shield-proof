@@ -1,0 +1,8 @@
+R11 - Voice assistant + offline Boot Guard
+
+Commit messages for this round:
+1. add voice assistant tab and voice command handling
+2. add full dashboard styles including voice panel
+3. add full frontend with speech alerts and commands
+4. add guard.py startup photo, offline queue and email
+5. add .env.example with SMTP and SECRET_KEY
