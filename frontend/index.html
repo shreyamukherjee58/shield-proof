@@ -178,16 +178,11 @@
   <nav class="tabs" id="dashTabs">
     <button class="tab active" data-tab="scanner">Prompt Scanner</button>
     <button class="tab" data-tab="links">Link Scanner</button>
-    <button class="tab" data-tab="scam">Scam &amp; Email</button>
-    <button class="tab" data-tab="masker">Data Masker</button>
-    <button class="tab" data-tab="gallery">Alert Gallery</button>
-    <button class="tab" data-tab="logs">Audit Logs</button>
-    <button class="tab" data-tab="voice">Voice</button>
   </nav>
 
   <main class="dash-body">
 
-    <!-- PROMPT SCANNER -->
+<!-- PROMPT SCANNER -->
     <section class="tab-panel active" id="tab-scanner">
       <div class="card">
         <h2>Prompt Injection Scanner</h2>
@@ -204,7 +199,7 @@
       </div>
     </section>
 
-    <!-- LINK SCANNER -->
+<!-- LINK SCANNER -->
     <section class="tab-panel" id="tab-links">
       <div class="card">
         <h2>Suspicious URL Checker</h2>
@@ -221,86 +216,6 @@
         </div>
         <button id="scanUrlBtn" class="btn primary">Check URL</button>
         <div id="urlResult" class="result hidden"></div>
-      </div>
-    </section>
-
-    <!-- SCAM & EMAIL -->
-    <section class="tab-panel" id="tab-scam">
-      <div class="card">
-        <h2>Scam Email / Fake KYC Checker</h2>
-        <p class="muted">Checks for urgency, fake KYC/OTP requests, payment bait and promo caller IDs (140 = promotional, not fraud).</p>
-        <label class="field">
-          <span>Message text or caller ID</span>
-          <textarea id="scamInput" rows="4" placeholder="Paste an email/SMS, or type a caller ID like 140"></textarea>
-        </label>
-        <div class="samples">
-          <span class="small muted">Try a sample:</span>
-          <button class="chip sample" data-scam="Dear customer, your KYC will be blocked in 24 hours. Click here and share your OTP to reactivate your account.">Fake KYC</button>
-          <button class="chip sample" data-scam="140">Caller ID 140</button>
-          <button class="chip sample" data-scam="Your order has been shipped and will arrive on Monday. Thanks for shopping with us.">Safe message</button>
-        </div>
-        <button id="scanScamBtn" class="btn primary">Check Message</button>
-        <div id="scamResult" class="result hidden"></div>
-      </div>
-    </section>
-
-    <!-- DATA MASKER -->
-    <section class="tab-panel" id="tab-masker">
-      <div class="card">
-        <h2>Data Masker</h2>
-        <p class="muted">Masking happens in your browser only. Masked text is never sent to the server.</p>
-        <label class="field">
-          <span>Text to mask</span>
-          <textarea id="maskInput" rows="4" placeholder="Paste text containing emails, phone numbers or passwords..."></textarea>
-        </label>
-        <div class="mask-options">
-          <label class="check"><input type="checkbox" id="maskEmail" checked><span>Hide Email</span></label>
-          <label class="check"><input type="checkbox" id="maskPhone" checked><span>Hide Phone</span></label>
-          <label class="check"><input type="checkbox" id="maskPassword" checked><span>Hide Password</span></label>
-        </div>
-        <button id="maskBtn" class="btn primary">Mask Text</button>
-        <div id="maskResult" class="result hidden"></div>
-        <div class="row">
-          <button id="maskCopy" class="btn ghost hidden">Copy Masked Text</button>
-          <button id="maskSave" class="btn ghost hidden">Save to Audit Log</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ALERT GALLERY -->
-    <section class="tab-panel" id="tab-gallery">
-      <div class="card">
-        <h2>Alert Gallery</h2>
-        <p class="muted">Intruder photos captured after 2 wrong PIN or OTP attempts (camera permission required).</p>
-        <button id="cameraAsk" class="btn ghost">Enable Camera for Intruder Capture</button>
-        <p class="small muted" id="cameraState">Camera permission: not granted</p>
-        <div id="galleryGrid" class="gallery"></div>
-      </div>
-    </section>
-
-    <!-- AUDIT LOGS -->
-    <section class="tab-panel" id="tab-logs">
-      <div class="card">
-        <h2>Audit Logs</h2>
-        <div class="row">
-          <button id="refreshLogs" class="btn ghost">Refresh</button>
-          <button id="exportLogs" class="btn ghost">Export .txt Report</button>
-        </div>
-        <div id="logList" class="log-list"></div>
-      </div>
-    </section>
-
-    <!-- VOICE -->
-    <section class="tab-panel" id="tab-voice">
-      <div class="card">
-        <h2>Voice Assistant</h2>
-        <p class="muted">Web Speech API commands: "open prompt scanner", "open link scanner", "read alert", "lock dashboard".</p>
-        <div class="row">
-          <button id="voiceStart" class="btn primary">Start Listening</button>
-          <button id="voiceStop" class="btn ghost">Stop</button>
-        </div>
-        <p class="small muted" id="voiceStatus">Status: idle</p>
-        <div id="voiceHeard" class="note hidden"></div>
       </div>
     </section>
 
