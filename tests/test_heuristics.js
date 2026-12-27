@@ -28,5 +28,10 @@ check('phishing URL is danger', api.scanUrl('http://paypal-verify-account.xyz/lo
 check('wikipedia is safe', api.scanUrl('https://www.wikipedia.org/').level === 'safe');
 check('IP URL is danger', api.scanUrl('http://192.168.1.9/kyc/update').level === 'danger');
 
+// --- Scam / KYC ---
+check('fake KYC is danger', api.scanScam('Dear customer, your KYC will be blocked in 24 hours. Click here and share your OTP to reactivate your account.').level === 'danger');
+check('140 is promo not fraud', /PROMOTIONAL/.test(api.scanScam('140').verdict));
+check('normal message is safe', api.scanScam('Your order has been shipped and will arrive on Monday.').level === 'safe');
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
