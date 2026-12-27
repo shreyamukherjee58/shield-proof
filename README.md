@@ -131,3 +131,4 @@ screen (labelled "Demo OTP"). With SMTP configured, email OTP is sent for real.
 - **Phase 4** — `guard.py`, README, full testing
 R12: final QA complete
 R12: final QA complete
+Live demo: https://shield-proof-frontend.vercel.app
