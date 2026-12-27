@@ -207,6 +207,40 @@
     };
   }
 
+  /* ---- Scam / KYC checker ---- */
+  function scanScam(text) {
+    const t = text.trim();
+    if (/^\s*140\s*$/.test(t)) {
+      return {
+        level: 'warn', score: 1,
+        issues: ['140 is a promotional / telemarketing caller ID — not fraud, but treat offers with caution'],
+        verdict: 'PROMOTIONAL CALLER — not fraud'
+      };
+    }
+    const rules = [
+      { re: /\b(kyc|know\s+your\s+customer)\b/i, w: 3, label: 'KYC mention — banks never ask via SMS/email' },
+      { re: /\b(share|send|provide|enter)\b[\s\S]{0,25}\b(otp|one[-\s]?time\s+password|pin|password|cvv|aadhaar|pan)\b/i, w: 4, label: 'Asks to share OTP / PIN / credentials' },
+      { re: /\b(blocked|block|suspend|deactivated|expire|expired|closed)\b[\s\S]{0,40}\b(24\s*hours?|immediately|today|now|soon)\b/i, w: 3, label: 'Urgency / account-block threat' },
+      { re: /\b(click\s+here|click\s+the\s+link|click\s+below|tap\s+here)\b/i, w: 2, label: 'Pushes a link click' },
+      { re: /\b(prize|lottery|winner|won|congratulations|reward|refund|cashback)\b/i, w: 2, label: 'Prize / refund bait' },
+      { re: /\b(urgent|immediately|act\s+now|last\s+chance|final\s+notice)\b/i, w: 2, label: 'Urgency language' },
+      { re: /\b(verify|update|confirm|reactivate)\b[\s\S]{0,25}\b(account|details|information|identity)\b/i, w: 2, label: 'Account-verification bait' },
+      { re: /\b(http:\/\/|bit\.ly|tinyurl|\.xyz|\.top)\b/i, w: 2, label: 'Suspicious link inside message' },
+      { re: /\b(bank|upi|wallet|credit\s+card|debit\s+card)\b/i, w: 1, label: 'Financial account reference' }
+    ];
+    const issues = [];
+    let score = 0;
+    for (const r of rules) { if (r.re.test(t)) { issues.push(r.label); score += r.w; } }
+    const level = score >= 5 ? 'danger' : score >= 2 ? 'warn' : 'safe';
+    return {
+      level, score,
+      issues: issues.length ? issues : ['No scam pattern found'],
+      verdict: level === 'danger' ? 'HIGH RISK — likely scam / fake KYC'
+             : level === 'warn'   ? 'SUSPICIOUS — verify with the official app'
+             : 'SAFE — no scam pattern found'
+    };
+  }
+
   /* ---- Terms gate ---- */
   on('#termsCheck', 'change', (e) => {
     $('#termsAgree').disabled = !e.target.checked;
@@ -578,6 +612,20 @@
 
     if (res.level === 'danger') {
       showAlert('Suspicious link detected', res.issues[0] || 'High-risk URL');
+    }
+  });
+
+  /* ---- Scam scanner ---- */
+  on('#scanScamBtn', 'click', async () => {
+    const text = $('#scamInput').value.trim();
+    if (!text) { toast('Paste a message or enter a caller ID'); return; }
+
+    const res = scanScam(text);
+    renderResult($('#scamResult'), res);
+    await addLog('SCAM SCAN', res.level.toUpperCase() + ' · ' + text.slice(0, 80));
+
+    if (res.level === 'danger') {
+      showAlert('Scam / fake KYC detected', res.issues[0] || 'High-risk message');
     }
   });
 
